@@ -67,6 +67,9 @@ export type Lead = {
   call_recording_url?: string | null;
   crm_lead_id?: string | null;
   crm_error?: string | null;
+  owner_status?: string | null;
+  angle?: string | null;
+  lead_bucket?: string | null;
 };
 
 // "Complete" = they reached the contact step and gave a phone number.
@@ -84,4 +87,62 @@ export function isColoradoZip(zip: string | null | undefined) {
 
 export function isColoradoState(state: string | null | undefined) {
   return /^\s*(co|colo\.?|colorado)\s*$/i.test(state ?? "");
+}
+
+// Ad angles: ?angle=<key> in the ad link swaps the landing page headline.
+export const ANGLES = {
+  repairs: {
+    headline: "Don't fix a thing. We buy your house as-is.",
+    subline: "No repairs, no cleaning, no fees. Answer a few quick questions and we'll call you.",
+  },
+  cleanout: {
+    headline: "Leave everything behind. We handle the cleanout.",
+    subline: "Take what you want and leave the rest. Answer a few quick questions and we'll call you.",
+  },
+  timeline: {
+    headline: "Sell on your timeline. You pick the closing date.",
+    subline: "Close fast or take your time. Answer a few quick questions and we'll call you.",
+  },
+  inherited: {
+    headline: "Inherited a house you don't want?",
+    subline: "We buy inherited and probate homes as-is, in any condition. Answer a few quick questions and we'll call you.",
+  },
+} as const;
+
+export type AngleKey = keyof typeof ANGLES;
+
+export const DEFAULT_HEADLINE = {
+  headline: "Get a cash offer on your house.",
+  subline: "Answer a few quick questions and we'll call you.",
+};
+
+export function toAngle(v: unknown): AngleKey | null {
+  const k = typeof v === "string" ? v.trim().toLowerCase() : "";
+  return Object.hasOwn(ANGLES, k) ? (k as AngleKey) : null;
+}
+
+// "What's your connection to the property?"
+export const OWNER_STATUSES = [
+  { value: "owner", label: "I own it" },
+  { value: "inherited", label: "I inherited it" },
+  { value: "other", label: "Other" },
+] as const;
+
+export const OWNER_STATUS_LABELS: Record<string, string> = Object.fromEntries(
+  OWNER_STATUSES.map((o) => [o.value, o.label]),
+);
+
+// "What's going on with the house?" Saved word-for-word as reason_for_selling.
+export const SELLING_REASONS = [
+  "Inherited or probate",
+  "Behind on payments",
+  "Tired landlord",
+  "Needs repairs",
+  "Moving or divorce",
+  "Other",
+] as const;
+
+// Owners and heirs are sellers; everyone else (agents, investors, etc.) is "other".
+export function leadBucket(ownerStatus: string | null | undefined): "seller" | "other" {
+  return ownerStatus === "owner" || ownerStatus === "inherited" ? "seller" : "other";
 }

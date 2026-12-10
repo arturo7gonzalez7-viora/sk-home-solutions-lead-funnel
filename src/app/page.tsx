@@ -1,10 +1,33 @@
+import { Suspense } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import LeadForm from "./components/LeadForm";
 import MetaPixel from "./components/MetaPixel";
+import { ANGLES, DEFAULT_HEADLINE, toAngle } from "@/lib/lead-meta";
 
 const PERKS = ["Any condition", "No repairs or fees", "Close when you want"];
 
-export default function Home() {
+type Search = { angle?: string | string[] };
+
+function HeroText({ copy }: { copy: { headline: string; subline: string } }) {
+  return (
+    <>
+      <h1 className="text-[1.75rem] leading-[1.1] font-extrabold tracking-tight sm:text-4xl">
+        {copy.headline}
+      </h1>
+      <p className="mt-2 text-[17px] leading-snug text-ink/70">{copy.subline}</p>
+    </>
+  );
+}
+
+// ?angle=repairs|cleanout|timeline|inherited picks the headline that matches the ad.
+async function AngleHero({ searchParams }: { searchParams: Promise<Search> }) {
+  const { angle } = await searchParams;
+  const key = toAngle(Array.isArray(angle) ? angle[0] : angle);
+  return <HeroText copy={key ? ANGLES[key] : DEFAULT_HEADLINE} />;
+}
+
+export default function Home({ searchParams }: { searchParams: Promise<Search> }) {
   return (
     <div className="flex min-h-dvh flex-col bg-white font-sans text-ink">
       <MetaPixel />
@@ -24,11 +47,11 @@ export default function Home() {
       </header>
 
       <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-5 pb-10 sm:px-5 sm:pt-10">
-        <h1 className="text-[1.75rem] leading-[1.1] font-extrabold tracking-tight sm:text-4xl">
-          Get a cash offer on your house.
-        </h1>
-        <p className="mt-2 text-[17px] leading-snug text-ink/70">
-          Answer a few quick questions and we&rsquo;ll call you.
+        <Suspense fallback={<HeroText copy={DEFAULT_HEADLINE} />}>
+          <AngleHero searchParams={searchParams} />
+        </Suspense>
+        <p className="mt-2 text-[14px] leading-snug font-semibold text-brand-dark">
+          For homeowners only. Not for investors, agents or wholesalers.
         </p>
 
         <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
@@ -49,6 +72,10 @@ export default function Home() {
 
       <footer className="border-t border-ink/8 py-5 text-center text-[13px] text-ink/45">
         &copy; 2026 SK Home Solutions &middot; Denver, Colorado
+        <span className="mx-2">&middot;</span>
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-ink/70">Privacy</Link>
+        <span className="mx-2">&middot;</span>
+        <Link href="/terms" className="underline underline-offset-2 hover:text-ink/70">Terms</Link>
       </footer>
     </div>
   );

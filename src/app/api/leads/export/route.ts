@@ -7,6 +7,7 @@ import {
   STATUSES,
   TIMELINE_LABELS,
   type Lead,
+  OWNER_STATUS_LABELS,
 } from "@/lib/lead-meta";
 
 // GET /api/leads/export: every lead as a CSV (opens in Excel / Google Sheets).
@@ -31,6 +32,9 @@ export async function GET(req: NextRequest) {
     ["Condition", (l) => (l.condition ? CONDITION_LABELS[l.condition] ?? l.condition : "")],
     ["Timeline", (l) => (l.timeline ? TIMELINE_LABELS[l.timeline] ?? l.timeline : "")],
     ["Reason for selling", (l) => l.reason_for_selling],
+    ["Connection to property", (l) => (l.owner_status ? OWNER_STATUS_LABELS[l.owner_status] ?? l.owner_status : "")],
+    ["Lead bucket", (l) => l.lead_bucket ?? ""],
+    ["Ad angle", (l) => l.angle ?? ""],
     ["Submission", (l) => (isComplete(l) ? "Full" : `Stopped at step ${l.step_completed}`)],
     ["Status", (l) => statusLabel(l.status)],
     ["Notes", (l) => l.notes],

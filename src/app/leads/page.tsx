@@ -260,7 +260,15 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Search> }) {
                   <p className="text-xs text-bone/35">
                     Source: {campaign ?? "Direct"}
                     {l.utm_content ? ` · Ad: ${l.utm_content}` : ""}
+                    {l.angle ? ` · Angle: ${l.angle}` : ""}
                   </p>
+                  {l.owner_status && (
+                    <p className={`text-xs ${l.lead_bucket === "seller" ? "text-emerald-300/80" : "text-gold-light/80"}`}>
+                      {l.owner_status === "owner" ? "Owner" : l.owner_status === "inherited" ? "Inherited" : "Not owner or heir"}
+                      {" · "}
+                      {l.lead_bucket === "seller" ? "Seller" : "Other"}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <p className="mb-1.5 text-[11px] tracking-[0.2em] text-bone/35 uppercase">

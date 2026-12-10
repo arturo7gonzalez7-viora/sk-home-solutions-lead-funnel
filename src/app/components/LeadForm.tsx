@@ -1,8 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CONSENT_TEXT, isColoradoZip } from "@/lib/lead-meta";
-import { trackLead } from "@/lib/meta-pixel";
+import {
+  CONSENT_TEXT,
+  isColoradoZip,
+  leadBucket,
+  OWNER_STATUSES,
+  SELLING_REASONS,
+} from "@/lib/lead-meta";
+import { trackSubmission } from "@/lib/meta-pixel";
 
 const TRACKING_KEYS = [
   "utm_source",
@@ -11,7 +17,11 @@ const TRACKING_KEYS = [
   "utm_content",
   "utm_term",
   "fbclid",
+  // Which ad angle (headline) brought them here: repairs, cleanout, timeline, inherited.
+  "angle",
 ] as const;
+
+const REASON_OPTIONS = SELLING_REASONS.map((r) => ({ value: r, label: r }));
 
 // Where did this visitor come from? Reads the ad link's UTM tags and
 // Facebook click id, and remembers the first values seen this visit so a
@@ -49,7 +59,7 @@ async function saveLead(payload: Record<string, unknown>) {
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error("save_failed");
-  return res.json() as Promise<{ id: string }>;
+  return res.json() as Promise<{ id: string; lead_bucket?: string }>;
 }
 
 const digits = (s: string) => s.replace(/\D/g, "");
@@ -74,7 +84,9 @@ function Choices({
   value,
   onChange,
   missing,
+  columns = 2,
 }: {
+  columns?: 2 | 3;
   label: string;
   options: readonly { value: string; label: string }[];
   value: string;
@@ -86,7 +98,7 @@ function Choices({
       <legend className={`mb-1.5 block text-[15px] font-bold ${missing ? "text-red-600" : "text-ink"}`}>
         {label}
       </legend>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={`grid gap-2 ${columns === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
         {options.map((o) => {
           const on = value === o.value;
           return (
@@ -120,6 +132,8 @@ export default function LeadForm() {
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [zip, setZip] = useState("");
+  const [ownerStatus, setOwnerStatus] = useState("");
+  const [reason, setReason] = useState("");
   const [condition, setCondition] = useState("");
   const [timeline, setTimeline] = useState("");
   const [tried, setTried] = useState(false);
@@ -142,6 +156,8 @@ export default function LeadForm() {
     if (!isColoradoZip(zip)) {
       return setError("Sorry, we only buy homes in Colorado. Please enter a Colorado address.");
     }
+    if (!ownerStatus) return setError("Please pick your connection to the property.");
+    if (!reason) return setError("Please pick what's going on with the house.");
     if (!condition) return setError("Please pick the property's condition.");
     if (!timeline) return setError("Please pick when you'd like to sell.");
     if (!fullName.trim()) return setError("Please enter your name.");
@@ -158,12 +174,14 @@ export default function LeadForm() {
 
     setSubmitting(true);
     try {
-      await saveLead({
+      const saved = await saveLead({
         ...getTracking(),
         address: address.trim(),
         city: city.trim(),
         state: "CO",
         zip: zip.trim(),
+        owner_status: ownerStatus,
+        reason_for_selling: reason,
         condition,
         timeline,
         full_name: fullName.trim(),
@@ -171,7 +189,8 @@ export default function LeadForm() {
         call_consent: callConsent,
         step_completed: 3,
       });
-      trackLead();
+      // Meta counts a "Lead" only for owners and heirs; anyone else is an "OtherSubmission".
+      trackSubmission(saved.lead_bucket ?? leadBucket(ownerStatus));
       setDone(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
@@ -262,6 +281,21 @@ export default function LeadForm() {
           )}
         </div>
         <Choices
+          label="What's your connection to the property?"
+          options={OWNER_STATUSES}
+          value={ownerStatus}
+          onChange={setOwnerStatus}
+          missing={tried && !ownerStatus}
+          columns={3}
+        />
+        <Choices
+          label="What's going on with the house?"
+          options={REASON_OPTIONS}
+          value={reason}
+          onChange={setReason}
+          missing={tried && !reason}
+        />
+        <Choices
           label="Property condition"
           options={CONDITIONS}
           value={condition}
@@ -349,7 +383,17 @@ export default function LeadForm() {
               </span>
             </span>
           </span>
-          <span className="mt-2.5 block text-[11.5px] leading-snug text-ink/50">{CONSENT_TEXT}</span>
+          <span className="mt-2.5 block text-[11.5px] leading-snug text-ink/50">
+            {CONSENT_TEXT} See our{" "}
+            <a href="/privacy" target="_blank" className="underline underline-offset-2">
+              Privacy Policy
+            </a>{" "}
+            and{" "}
+            <a href="/terms" target="_blank" className="underline underline-offset-2">
+              Terms
+            </a>
+            .
+          </span>
         </label>
 
         {remindConsent && !callConsent && (

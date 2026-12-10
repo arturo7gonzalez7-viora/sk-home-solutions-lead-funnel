@@ -68,6 +68,14 @@ async function migrate() {
       add column if not exists crm_call_synced_at timestamptz,
       add column if not exists crm_error text
   `;
+  // Who is submitting (owner / inherited / other), which ad angle they came
+  // from, and the resulting bucket ("seller" or "other").
+  await sql`
+    alter table leads
+      add column if not exists owner_status text,
+      add column if not exists angle text,
+      add column if not exists lead_bucket text
+  `;
   await sql`create index if not exists leads_created_at_idx on leads (created_at desc)`;
   await sql`create index if not exists leads_status_idx on leads (status)`;
 }

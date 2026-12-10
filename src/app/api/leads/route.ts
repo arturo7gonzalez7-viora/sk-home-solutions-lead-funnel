@@ -1,6 +1,13 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { ensureSchema, getSql } from "@/lib/db";
-import { CONSENT_TEXT, isColoradoState, isColoradoZip } from "@/lib/lead-meta";
+import {
+  CONSENT_TEXT,
+  isColoradoState,
+  isColoradoZip,
+  leadBucket,
+  OWNER_STATUSES,
+  toAngle,
+} from "@/lib/lead-meta";
 import { finalizeLead } from "@/lib/lead-pipeline";
 
 const clip = (v: unknown, max = 500) =>
@@ -43,6 +50,11 @@ export async function POST(req: NextRequest) {
     const full_name = clip(body.full_name, 200);
     const phone = clip(body.phone, 40);
     const email = clip(body.email, 200);
+    const rawOwner = clip(body.owner_status, 20);
+    const owner_status = OWNER_STATUSES.some((o) => o.value === rawOwner) ? rawOwner : null;
+    // Decided here, not trusted from the browser.
+    const lead_bucket = owner_status ? leadBucket(owner_status) : null;
+    const angle = toAngle(body.angle);
     const step_completed = Math.min(Math.max(Number(body.step_completed) || 1, 1), 3);
     const isFinal = step_completed === 3 && !!phone;
     const callConsent = isFinal && body.call_consent === true;
@@ -66,7 +78,7 @@ export async function POST(req: NextRequest) {
         }
         after(() => finalizeLead(leadId));
       }
-      return NextResponse.json({ id: leadId });
+      return NextResponse.json({ id: leadId, lead_bucket });
     };
 
     if (id) {
@@ -83,6 +95,9 @@ export async function POST(req: NextRequest) {
           full_name = coalesce(${full_name}, full_name),
           phone = coalesce(${phone}, phone),
           email = coalesce(${email}, email),
+          owner_status = coalesce(${owner_status}, owner_status),
+          lead_bucket = coalesce(${lead_bucket}, lead_bucket),
+          angle = coalesce(${angle}, angle),
           step_completed = greatest(${step_completed}, step_completed),
           updated_at = now()
         where id = ${id}
@@ -109,13 +124,15 @@ export async function POST(req: NextRequest) {
         reason_for_selling, timeline, full_name, phone, email,
         step_completed, source,
         utm_source, utm_medium, utm_campaign, utm_content, utm_term,
-        fbclid, referrer, landing_url
+        fbclid, referrer, landing_url,
+        owner_status, lead_bucket, angle
       ) values (
         ${address}, ${city}, ${state}, ${zip}, ${estimated_value}, ${condition},
         ${reason_for_selling}, ${timeline}, ${full_name}, ${phone}, ${email},
         ${step_completed}, ${source},
         ${utm_source}, ${utm_medium}, ${utm_campaign}, ${utm_content}, ${utm_term},
-        ${fbclid}, ${referrer}, ${landing_url}
+        ${fbclid}, ${referrer}, ${landing_url},
+        ${owner_status}, ${lead_bucket}, ${angle}
       )
       returning id;
     `;

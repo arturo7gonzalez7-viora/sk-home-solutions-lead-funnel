@@ -8,7 +8,7 @@
 //   RETELL_AGENT_ID     – optional; the agent to use for these calls. If not
 //                         set, Retell uses the agent bound to the from-number.
 import { createHmac, timingSafeEqual } from "crypto";
-import { CONDITION_LABELS, TIMELINE_LABELS } from "./lead-meta";
+import { CONDITION_LABELS, OWNER_STATUS_LABELS, TIMELINE_LABELS } from "./lead-meta";
 
 export function toE164(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -35,6 +35,9 @@ export type LeadForCall = {
   condition: string | null;
   timeline: string | null;
   reason_for_selling: string | null;
+  owner_status?: string | null;
+  angle?: string | null;
+  lead_bucket?: string | null;
 };
 
 // Variables your Retell agent prompt can use, e.g. "Hi {{first_name}}, this is
@@ -65,6 +68,10 @@ export function callVariables(lead: LeadForCall): Record<string, string> {
     timeline: lead.timeline ? (TIMELINE_LABELS[lead.timeline] ?? lead.timeline) : "",
     estimated_value: Number.isFinite(value) && value > 0 ? `$${value.toLocaleString("en-US")}` : "",
     reason_for_selling: lead.reason_for_selling ?? "",
+    // Form answers added with the homeowner questions.
+    owner_status: lead.owner_status ? (OWNER_STATUS_LABELS[lead.owner_status] ?? lead.owner_status) : "",
+    angle: lead.angle ?? "",
+    lead_bucket: lead.lead_bucket ?? "",
   };
 }
 

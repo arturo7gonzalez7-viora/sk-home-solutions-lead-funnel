@@ -7,7 +7,7 @@
 //   condition: good | minor | major | poor
 // The CRM shows a blank value as "foreclosure" / "asap" / "good", so anything
 // we can't work out is stored as "unknown" instead of left blank.
-import { CONDITION_LABELS, TIMELINE_LABELS } from "./lead-meta";
+import { CONDITION_LABELS, OWNER_STATUS_LABELS, TIMELINE_LABELS } from "./lead-meta";
 
 export const UNKNOWN = "unknown";
 
@@ -30,6 +30,9 @@ export type FunnelLead = {
   fbclid: string | null;
   call_consent: boolean;
   crm_lead_id: string | null;
+  owner_status?: string | null;
+  angle?: string | null;
+  lead_bucket?: string | null;
 };
 
 export type CallInfo = {
@@ -159,6 +162,9 @@ export function intakeNote(l: FunnelLead): CrmNote {
     campaign: l.utm_campaign ?? "",
     ad: l.utm_content ?? "",
     consent: l.call_consent,
+    owner: l.owner_status ? (OWNER_STATUS_LABELS[l.owner_status] ?? l.owner_status) : "",
+    angle: l.angle ?? "",
+    bucket: l.lead_bucket ?? "",
   };
   const parts = [
     "Lead came in from the SK landing page.",
@@ -166,6 +172,8 @@ export function intakeNote(l: FunnelLead): CrmNote {
     intake.timeline ? `Timeline: ${intake.timeline}.` : "",
     intake.estimate ? `Seller's estimate: ${intake.estimate}.` : "",
     intake.reason ? `Why selling: "${intake.reason}".` : "",
+    intake.owner ? `Connection to property: ${intake.owner}${intake.bucket === "other" ? " (not an owner or heir)" : ""}.` : "",
+    intake.angle ? `Ad angle: ${intake.angle}.` : "",
     intake.campaign ? `Ad campaign: ${intake.campaign}${intake.ad ? ` / ${intake.ad}` : ""}.` : "",
     l.call_consent
       ? "Agreed to calls/texts incl. AI voice; AI call started automatically."
