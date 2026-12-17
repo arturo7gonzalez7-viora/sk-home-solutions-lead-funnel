@@ -147,7 +147,7 @@ export default function LeadForm() {
   const [done, setDone] = useState(false);
   const consentRef = useRef<HTMLLabelElement>(null);
 
-  const submit = async (skipCall = false) => {
+  const submit = async () => {
     setError(null);
     setTried(true);
     if (!address.trim()) return setError("Please enter the property's street address.");
@@ -164,12 +164,12 @@ export default function LeadForm() {
     const d = digits(phone);
     if (d.length < 10 || d.length > 11) return setError("Please enter a valid phone number.");
 
-    // Unchecked call box: point at it once before sending without a call.
-    if (!callConsent && !skipCall && !remindConsent) {
+    // The call box is required: point at it until it's checked.
+    if (!callConsent) {
       setRemindConsent(true);
       setShake((n) => n + 1);
       consentRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
+      return setError("Please check the box so we can call you with your offer.");
     }
 
     setSubmitting(true);
@@ -352,9 +352,14 @@ export default function LeadForm() {
             <input
               type="checkbox"
               checked={callConsent}
+              required
+              aria-required="true"
               onChange={(e) => {
                 setCallConsent(e.target.checked);
-                if (e.target.checked) setRemindConsent(false);
+                if (e.target.checked) {
+                  setRemindConsent(false);
+                  setError(null);
+                }
               }}
               className="peer sr-only"
             />
@@ -374,13 +379,8 @@ export default function LeadForm() {
                 </svg>
               )}
             </span>
-            <span>
-              <span className="block text-[17px] leading-snug font-bold text-ink">
-                Yes, call me with my cash offer
-              </span>
-              <span className="mt-0.5 block text-[14px] font-semibold text-brand-dark">
-                Check this box so we can call you
-              </span>
+            <span className="block text-[17px] leading-snug font-bold text-ink">
+              Yes, call me with my cash offer
             </span>
           </span>
           <span className="mt-2.5 block text-[11.5px] leading-snug text-ink/50">
@@ -395,19 +395,6 @@ export default function LeadForm() {
             .
           </span>
         </label>
-
-        {remindConsent && !callConsent && (
-          <p className="text-[15px] leading-snug font-semibold text-red-600">
-            Check the box above so we can call you with your offer.{" "}
-            <button
-              type="button"
-              onClick={() => submit(true)}
-              className="font-medium text-ink/55 underline underline-offset-2"
-            >
-              Submit without a call
-            </button>
-          </p>
-        )}
 
         {error && <p className="text-[15px] font-semibold text-red-600">{error}</p>}
 

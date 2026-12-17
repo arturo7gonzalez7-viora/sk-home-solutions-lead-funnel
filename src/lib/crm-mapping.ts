@@ -25,8 +25,10 @@ export type FunnelLead = {
   timeline: string | null;
   reason_for_selling: string | null;
   utm_source: string | null;
+  utm_medium?: string | null;
   utm_campaign: string | null;
   utm_content: string | null;
+  utm_term?: string | null;
   fbclid: string | null;
   call_consent: boolean;
   crm_lead_id: string | null;
@@ -165,7 +167,17 @@ export function intakeNote(l: FunnelLead): CrmNote {
     owner: l.owner_status ? (OWNER_STATUS_LABELS[l.owner_status] ?? l.owner_status) : "",
     angle: l.angle ?? "",
     bucket: l.lead_bucket ?? "",
+    // All five ad-link tags, so Steven can see exactly which ad brought the lead.
+    utm_source: l.utm_source ?? "",
+    utm_medium: l.utm_medium ?? "",
+    utm_campaign: l.utm_campaign ?? "",
+    utm_content: l.utm_content ?? "",
+    utm_term: l.utm_term ?? "",
   };
+  const utmText = (["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const)
+    .filter((k) => intake[k])
+    .map((k) => `${k}=${intake[k]}`)
+    .join(", ");
   const parts = [
     "Lead came in from the SK landing page.",
     intake.condition ? `Condition: ${intake.condition}.` : "",
@@ -175,6 +187,7 @@ export function intakeNote(l: FunnelLead): CrmNote {
     intake.owner ? `Connection to property: ${intake.owner}${intake.bucket === "other" ? " (not an owner or heir)" : ""}.` : "",
     intake.angle ? `Ad angle: ${intake.angle}.` : "",
     intake.campaign ? `Ad campaign: ${intake.campaign}${intake.ad ? ` / ${intake.ad}` : ""}.` : "",
+    utmText ? `Ad link tags: ${utmText}.` : "",
     l.call_consent
       ? "Agreed to calls/texts incl. AI voice; AI call started automatically."
       : "Did NOT check call consent; no AI call placed. Follow up manually.",

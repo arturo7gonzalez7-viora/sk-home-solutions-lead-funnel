@@ -40,7 +40,7 @@
   --color-brand-dark: var(--brand-dark);
   --color-brand-tint: var(--brand-tint);
   --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
