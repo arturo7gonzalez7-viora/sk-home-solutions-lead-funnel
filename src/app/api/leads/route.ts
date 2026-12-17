@@ -9,6 +9,8 @@ import {
   toAngle,
 } from "@/lib/lead-meta";
 import { finalizeLead } from "@/lib/lead-pipeline";
+import { sendCapiEvent, type CapiLead } from "@/lib/meta-capi";
+import { metaEventName } from "@/lib/lead-meta";
 
 const clip = (v: unknown, max = 500) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
@@ -60,6 +62,9 @@ export async function POST(req: NextRequest) {
     const callConsent = isFinal && body.call_consent === true;
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
     const userAgent = req.headers.get("user-agent")?.slice(0, 500) ?? null;
+    const rawEventId = clip(body.meta_event_id, 64);
+    const metaEventId =
+      rawEventId && /^[A-Za-z0-9-]{8,64}$/.test(rawEventId) ? rawEventId : crypto.randomUUID();
 
     // Final submit: record call consent (word-for-word) and kick off the CRM
     // push + AI call after the response is sent, so the visitor never waits.
@@ -77,6 +82,30 @@ export async function POST(req: NextRequest) {
           `;
         }
         after(() => finalizeLead(leadId));
+        // Meta Conversions API, once per lead, with the same event_id the
+        // browser pixel uses so Meta counts it once.
+        const [claim] = (await sql`
+          update leads set meta_event_id = ${metaEventId}, meta_event_name = ${metaEventName(lead_bucket)}
+          where id = ${leadId} and meta_event_id is null
+          returning id, full_name, phone, city, state, zip, landing_url, lead_bucket
+        `) as CapiLead[];
+        if (claim) {
+          after(async () => {
+            const status = await sendCapiEvent(claim, {
+              eventId: metaEventId,
+              ip,
+              userAgent,
+              fbp: clip(body.fbp, 200),
+              fbc: clip(body.fbc, 500),
+            });
+            await sql`update leads set meta_capi_status = ${status} where id = ${leadId}`;
+          });
+        }
+        // Already sent for this lead (a resubmit): hand back the original id.
+        const [stored] = claim
+          ? [{ meta_event_id: metaEventId }]
+          : ((await sql`select meta_event_id from leads where id = ${leadId}`) as { meta_event_id: string }[]);
+        return NextResponse.json({ id: leadId, lead_bucket, meta_event_id: stored?.meta_event_id ?? metaEventId });
       }
       return NextResponse.json({ id: leadId, lead_bucket });
     };

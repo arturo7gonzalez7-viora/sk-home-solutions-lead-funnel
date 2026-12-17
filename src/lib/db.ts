@@ -76,6 +76,13 @@ async function migrate() {
       add column if not exists angle text,
       add column if not exists lead_bucket text
   `;
+  // Meta event sent for this lead (browser pixel + Conversions API share the id).
+  await sql`
+    alter table leads
+      add column if not exists meta_event_id text,
+      add column if not exists meta_event_name text,
+      add column if not exists meta_capi_status text
+  `;
   await sql`create index if not exists leads_created_at_idx on leads (created_at desc)`;
   await sql`create index if not exists leads_status_idx on leads (status)`;
 }

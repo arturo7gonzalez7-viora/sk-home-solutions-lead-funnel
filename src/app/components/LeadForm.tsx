@@ -8,7 +8,7 @@ import {
   OWNER_STATUSES,
   SELLING_REASONS,
 } from "@/lib/lead-meta";
-import { trackSubmission } from "@/lib/meta-pixel";
+import { metaBrowserIds, newEventId, trackSubmission } from "@/lib/meta-pixel";
 
 const TRACKING_KEYS = [
   "utm_source",
@@ -59,7 +59,7 @@ async function saveLead(payload: Record<string, unknown>) {
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error("save_failed");
-  return res.json() as Promise<{ id: string; lead_bucket?: string }>;
+  return res.json() as Promise<{ id: string; lead_bucket?: string; meta_event_id?: string }>;
 }
 
 const digits = (s: string) => s.replace(/\D/g, "");
@@ -174,8 +174,12 @@ export default function LeadForm() {
 
     setSubmitting(true);
     try {
+      const tracking = getTracking();
+      const eventId = newEventId();
       const saved = await saveLead({
-        ...getTracking(),
+        ...tracking,
+        ...metaBrowserIds(tracking.fbclid),
+        meta_event_id: eventId,
         address: address.trim(),
         city: city.trim(),
         state: "CO",
@@ -189,8 +193,9 @@ export default function LeadForm() {
         call_consent: callConsent,
         step_completed: 3,
       });
-      // Meta counts a "Lead" only for owners and heirs; anyone else is an "OtherSubmission".
-      trackSubmission(saved.lead_bucket ?? leadBucket(ownerStatus));
+      // Meta gets "Lead" only for owners and heirs; anyone else is "NonOwnerSubmit".
+      // The server sends the same event with the same id (Conversions API).
+      trackSubmission(saved.lead_bucket ?? leadBucket(ownerStatus), saved.meta_event_id ?? eventId);
       setDone(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {

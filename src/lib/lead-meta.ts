@@ -146,3 +146,9 @@ export const SELLING_REASONS = [
 export function leadBucket(ownerStatus: string | null | undefined): "seller" | "other" {
   return ownerStatus === "owner" || ownerStatus === "inherited" ? "seller" : "other";
 }
+
+// The Meta event for a submission. Only owners and heirs are a "Lead" (what
+// the ads optimize for); everyone else is the custom "NonOwnerSubmit".
+export function metaEventName(bucket: string | null | undefined): "Lead" | "NonOwnerSubmit" {
+  return bucket === "seller" ? "Lead" : "NonOwnerSubmit";
+}
